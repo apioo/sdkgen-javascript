@@ -12,4 +12,9 @@ export interface AuthenticatorInterface {
 
     handle(headers: Record<string, string>): Promise<Record<string, string>>;
 
+    /**
+     * Optional, only needed if the credentials are transported through query parameters
+     */
+    handleParams?(params: Record<string, string>): Record<string, string>;
+
 }
