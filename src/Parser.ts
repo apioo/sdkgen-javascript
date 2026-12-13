@@ -79,7 +79,7 @@ export class Parser {
         } else if (typeof value === 'boolean') {
             return value ? '1' : '0';
         } else if (value instanceof Date) {
-            return value.toISOString();
+            return value.toISOString().replace('.000Z', 'Z');
         } else if (Array.isArray(value)) {
             return value.map((entry) => this.toString(entry)).join(',');
         } else {
