@@ -14,7 +14,6 @@ import {AccessToken} from "../AccessToken";
 import {HttpBasic} from "../Credentials/HttpBasic";
 import {TokenStoreInterface} from "../TokenStoreInterface";
 import {InvalidAccessTokenException} from "../Exception/Authenticator/InvalidAccessTokenException";
-import {FoundNoAccessTokenException} from "../Exception/Authenticator/FoundNoAccessTokenException";
 import {HttpClientFactory} from "../HttpClientFactory";
 import {AuthenticatorFactory} from "../AuthenticatorFactory";
 import {CredentialsInterface} from "../CredentialsInterface";
@@ -54,9 +53,9 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
         }
 
         if (scopes && scopes.length > 0) {
-            url.searchParams.set('scopes', scopes.join(','));
+            url.searchParams.set('scope', scopes.join(' '));
         } else if (this.scopes && this.scopes.length > 0) {
-            url.searchParams.set('scopes', this.scopes.join(','));
+            url.searchParams.set('scope', this.scopes.join(' '));
         }
 
         if (state) {
@@ -92,7 +91,7 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
         };
 
         if (this.scopes && this.scopes.length > 0) {
-            data.scope = this.scopes.join(',');
+            data.scope = this.scopes.join(' ');
         }
 
         const response = await httpClient.request({
@@ -122,31 +121,34 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
             })
         });
 
-        return this.parseTokenResponse(response.status, await response.json() as AccessToken);
+        const token = await this.parseTokenResponse(response.status, await response.json() as AccessToken);
+
+        // keep the refresh token in case the server does not issue a new one
+        if (!token.refresh_token) {
+            token.refresh_token = refreshToken;
+            this.tokenStore.persist(token);
+        }
+
+        return token;
     }
 
 
     private async getAccessToken(automaticRefresh: boolean = true, expireThreshold: number = OAuth2Authenticator.EXPIRE_THRESHOLD): Promise<string> {
         const timestamp = Math.floor(Date.now() / 1000);
 
-        let accessToken = this.tokenStore.get();
-        if (!accessToken || this.getExpiresInTimestamp(accessToken.expires_in) < timestamp) {
-            accessToken = await this.fetchAccessTokenByClientCredentials();
+        const accessToken = this.tokenStore.get();
+        if (accessToken && accessToken.access_token) {
+            // a token without expiration is valid until the server rejects it
+            if (!accessToken.expires_in || this.getExpiresInTimestamp(accessToken.expires_in) > (timestamp + expireThreshold)) {
+                return accessToken.access_token;
+            }
+
+            if (automaticRefresh && accessToken.refresh_token) {
+                return (await this.fetchAccessTokenByRefresh(accessToken.refresh_token)).access_token;
+            }
         }
 
-        if (!accessToken) {
-            throw new FoundNoAccessTokenException('Found no access token, please obtain an access token before making a request');
-        }
-
-        if (this.getExpiresInTimestamp(accessToken.expires_in) > (timestamp + expireThreshold)) {
-            return accessToken.access_token;
-        }
-
-        if (automaticRefresh && accessToken.refresh_token) {
-            accessToken = await this.fetchAccessTokenByRefresh(accessToken.refresh_token);
-        }
-
-        return accessToken.access_token;
+        return (await this.fetchAccessTokenByClientCredentials()).access_token;
     }
 
     private getExpiresInTimestamp(expiresIn: number): number
@@ -169,6 +171,11 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
 
         if (!data.access_token) {
             throw new InvalidAccessTokenException('Could not obtain access token');
+        }
+
+        // persist an absolute timestamp, otherwise the token would never expire
+        if (data.expires_in) {
+            data.expires_in = this.getExpiresInTimestamp(data.expires_in);
         }
 
         this.tokenStore.persist(data);
