@@ -15,11 +15,17 @@ export class HttpClient {
 
     private headerInterceptors: Array<(headers: Record<string, string>) => Promise<Record<string, string>>> = [];
 
+    private paramInterceptors: Array<(params: Record<string, string>) => Record<string, string>> = [];
+
     public constructor() {
     }
 
     public addHeaderInterceptor(interceptor: (request: Record<string, string>) => Promise<Record<string, string>>): void {
         this.headerInterceptors.push(interceptor)
+    }
+
+    public addParamInterceptor(interceptor: (params: Record<string, string>) => Record<string, string>): void {
+        this.paramInterceptors.push(interceptor)
     }
 
     public async request(request: HttpRequest): Promise<Response> {
@@ -37,9 +43,9 @@ export class HttpClient {
 
         let contentType;
         let body;
-        if (request.data instanceof ArrayBuffer) {
+        if (request.data instanceof ArrayBuffer || ArrayBuffer.isView(request.data) || (typeof Blob !== 'undefined' && request.data instanceof Blob)) {
             contentType = 'application/octet-stream';
-            body = request.data;
+            body = request.data as BodyInit;
         } else if (request.data instanceof URLSearchParams) {
             contentType = 'application/x-www-form-urlencoded';
             body = request.data;
@@ -53,7 +59,7 @@ export class HttpClient {
         } else if (typeof request.data === 'string') {
             contentType = 'text/plain';
             body = request.data;
-        } else {
+        } else if (request.data !== undefined) {
             contentType = 'application/json';
             body = JSON.stringify(request.data);
         }
@@ -63,8 +69,13 @@ export class HttpClient {
         }
 
         let url = request.url;
-        if (request.params && Object.entries(request.params).length > 0) {
-            url += '?' + new URLSearchParams(request.params).toString();
+        let params: Record<string, string> = {...request.params};
+        for (const paramInterceptor of this.paramInterceptors) {
+            params = paramInterceptor(params);
+        }
+
+        if (Object.entries(params).length > 0) {
+            url += (url.includes('?') ? '&' : '?') + new URLSearchParams(params).toString();
         }
 
         try {

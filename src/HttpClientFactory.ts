@@ -34,6 +34,10 @@ export class HttpClientFactory {
             return this.authenticator.handle(headers);
         });
 
+        client.addParamInterceptor((params: Record<string, string>): Record<string, string> => {
+            return this.authenticator.handleParams ? this.authenticator.handleParams(params) : params;
+        });
+
         return client;
     }
 }
