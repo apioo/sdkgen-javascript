@@ -10,6 +10,7 @@
 
 import {HttpRequest} from "./HttpClient/HttpRequest";
 import {ClientException} from "./Exception/ClientException";
+import {ParserException} from "./Exception/ParserException";
 
 export class HttpClient {
 
@@ -78,8 +79,9 @@ export class HttpClient {
             url += (url.includes('?') ? '&' : '?') + new URLSearchParams(params).toString();
         }
 
+        let response: Response;
         try {
-            return await fetch(url, {
+            response = await fetch(url, {
                 headers: headers,
                 method: request.method,
                 body: body,
@@ -87,5 +89,23 @@ export class HttpClient {
         } catch (error) {
             throw new ClientException('An unknown error occurred: ' + String(error));
         }
+
+        return this.withParserException(response);
+    }
+
+    /**
+     * Throws a parser exception in case the server has returned invalid JSON
+     */
+    private withParserException(response: Response): Response {
+        const json = response.json.bind(response);
+        response.json = async () => {
+            try {
+                return await json();
+            } catch (error) {
+                throw new ParserException('The server returned an invalid response: ' + String(error));
+            }
+        };
+
+        return response;
     }
 }
