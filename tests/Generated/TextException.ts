@@ -3,13 +3,15 @@
  * {@link https://sdkgen.app}
  */
 
-import {KnownStatusCodeException} from "../../src"
-
+import {KnownStatusCodeException} from "../../src";
 
 export class TextException extends KnownStatusCodeException {
 
-    public constructor(private payload: string) {
+    private payload: string;
+
+    public constructor(payload: string) {
         super('The server returned an error');
+        this.payload = payload;
     }
 
     public getPayload(): string {

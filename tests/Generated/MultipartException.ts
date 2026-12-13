@@ -3,13 +3,15 @@
  * {@link https://sdkgen.app}
  */
 
-import {KnownStatusCodeException} from "../../src"
-
+import {KnownStatusCodeException} from "../../src";
 
 export class MultipartException extends KnownStatusCodeException {
 
-    public constructor(private payload: FormData) {
+    private payload: FormData;
+
+    public constructor(payload: FormData) {
         super('The server returned an error');
+        this.payload = payload;
     }
 
     public getPayload(): FormData {

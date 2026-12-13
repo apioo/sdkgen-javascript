@@ -3,11 +3,7 @@
  * {@link https://sdkgen.app}
  */
 
-import {ClientAbstract, CredentialsInterface, TokenStoreInterface, HttpRequest} from "../../src"
-import {HttpBearer} from "../../src"
-import {Anonymous} from "../../src"
-import {ClientException, UnknownStatusCodeException} from "../../src";
-
+import {ClientAbstract, HttpBearer, Anonymous} from "../../src";
 import {ProductTag} from "./ProductTag";
 
 export class Client extends ClientAbstract {
@@ -23,7 +19,7 @@ export class Client extends ClientAbstract {
 
     public static build(token: string): Client
     {
-        return new Client('http://127.0.0.1:8081', new HttpBearer(token), '0.1.0');
+        return new Client('http://127.0.0.1:8081', new HttpBearer(token));
     }
 
     public static buildAnonymous(): Client
