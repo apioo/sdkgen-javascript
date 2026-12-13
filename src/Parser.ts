@@ -58,7 +58,7 @@ export class Parser {
             }
 
             if (name !== null && parameters.hasOwnProperty(name)) {
-                part = this.toString(parameters[name]);
+                part = encodeURIComponent(this.toString(parameters[name]));
             }
 
             result.push(part);
@@ -80,6 +80,8 @@ export class Parser {
             return value ? '1' : '0';
         } else if (value instanceof Date) {
             return value.toISOString();
+        } else if (Array.isArray(value)) {
+            return value.map((entry) => this.toString(entry)).join(',');
         } else {
             return '';
         }
