@@ -13,6 +13,9 @@ import {AuthenticatorInterface} from "../AuthenticatorInterface";
 import {AccessToken} from "../AccessToken";
 import {HttpBasic} from "../Credentials/HttpBasic";
 import {TokenStoreInterface} from "../TokenStoreInterface";
+import {AccessTokenRequestException} from "../Exception/Authenticator/AccessTokenRequestException";
+import {HttpClient} from "../HttpClient";
+import {HttpRequest} from "../HttpClient/HttpRequest";
 import {InvalidAccessTokenException} from "../Exception/Authenticator/InvalidAccessTokenException";
 import {HttpClientFactory} from "../HttpClientFactory";
 import {AuthenticatorFactory} from "../AuthenticatorFactory";
@@ -68,7 +71,7 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
     public async fetchAccessTokenByCode(code: string): Promise<AccessToken> {
         const httpClient = this.newHttpClient(new HttpBasic(this.credentials.clientId, this.credentials.clientSecret));
 
-        const response = await httpClient.request({
+        const response = await this.requestToken(httpClient, {
             url: this.credentials.tokenUrl,
             method: 'POST',
             headers: {
@@ -80,7 +83,7 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
             })
         });
 
-        return this.parseTokenResponse(response.status, await response.json() as AccessToken);
+        return this.parseTokenResponse(response);
     }
 
     public async fetchAccessTokenByClientCredentials(): Promise<AccessToken> {
@@ -94,7 +97,7 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
             data.scope = this.scopes.join(' ');
         }
 
-        const response = await httpClient.request({
+        const response = await this.requestToken(httpClient, {
             url: this.credentials.tokenUrl,
             method: 'POST',
             headers: {
@@ -103,13 +106,13 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
             data: new URLSearchParams(data)
         });
 
-        return this.parseTokenResponse(response.status, await response.json() as AccessToken);
+        return this.parseTokenResponse(response);
     }
 
     public async fetchAccessTokenByRefresh(refreshToken: string): Promise<AccessToken> {
         const httpClient = this.newHttpClient(new HttpBasic(this.credentials.clientId, this.credentials.clientSecret));
 
-        const response = await httpClient.request({
+        const response = await this.requestToken(httpClient, {
             url: this.credentials.tokenUrl,
             method: 'POST',
             headers: {
@@ -121,7 +124,7 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
             })
         });
 
-        const token = await this.parseTokenResponse(response.status, await response.json() as AccessToken);
+        const token = await this.parseTokenResponse(response);
 
         // keep the refresh token in case the server does not issue a new one
         if (!token.refresh_token) {
@@ -164,9 +167,24 @@ export class OAuth2Authenticator implements AuthenticatorInterface {
         return expiresIn;
     }
 
-    private async parseTokenResponse(status: number, data: AccessToken): Promise<AccessToken> {
-        if (status !== 200) {
-            throw new InvalidAccessTokenException('Could not obtain access token, received a non successful status code: ' + status);
+    private async requestToken(httpClient: HttpClient, request: HttpRequest): Promise<Response> {
+        try {
+            return await httpClient.request(request);
+        } catch (error) {
+            throw new AccessTokenRequestException('Could not request access token: ' + String(error));
+        }
+    }
+
+    private async parseTokenResponse(response: Response): Promise<AccessToken> {
+        if (response.status !== 200) {
+            throw new InvalidAccessTokenException('Could not obtain access token, received a non successful status code: ' + response.status);
+        }
+
+        let data: AccessToken;
+        try {
+            data = await response.json() as AccessToken;
+        } catch (error) {
+            throw new InvalidAccessTokenException('Could not parse access token response: ' + String(error));
         }
 
         if (!data.access_token) {
