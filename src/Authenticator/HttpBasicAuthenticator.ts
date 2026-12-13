@@ -19,7 +19,10 @@ export class HttpBasicAuthenticator implements AuthenticatorInterface {
     }
 
     async handle(headers: Record<string, string>): Promise<Record<string, string>> {
-        headers['Authorization'] = 'Basic ' + btoa(this.credentials.userName + ':' + this.credentials.password);
+        // btoa only accepts latin1 so we need to encode the value as UTF-8 first
+        const bytes = new TextEncoder().encode(this.credentials.userName + ':' + this.credentials.password);
+
+        headers['Authorization'] = 'Basic ' + btoa(String.fromCharCode(...Array.from(bytes)));
 
         return headers;
     }
