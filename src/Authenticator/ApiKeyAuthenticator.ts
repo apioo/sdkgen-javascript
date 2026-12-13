@@ -19,8 +19,18 @@ export class ApiKeyAuthenticator implements AuthenticatorInterface {
     }
 
     async handle(headers: Record<string, string>): Promise<Record<string, string>> {
-        headers[this.credentials.name] = this.credentials.token;
+        if (this.credentials.in !== 'query') {
+            headers[this.credentials.name] = this.credentials.token;
+        }
 
         return headers;
+    }
+
+    handleParams(params: Record<string, string>): Record<string, string> {
+        if (this.credentials.in === 'query') {
+            params[this.credentials.name] = this.credentials.token;
+        }
+
+        return params;
     }
 }
