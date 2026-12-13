@@ -15,6 +15,7 @@ export * from "./Exception/ClientException";
 export * from "./Exception/KnownStatusCodeException";
 export * from "./Exception/ParserException";
 export * from "./Exception/UnknownStatusCodeException";
+export * from "./Exception/Authenticator/AccessTokenRequestException";
 export * from "./Exception/Authenticator/FoundNoAccessTokenException";
 export * from "./Exception/Authenticator/InvalidAccessTokenException";
 export * from "./Exception/Authenticator/InvalidCredentialsException";
