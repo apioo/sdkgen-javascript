@@ -11,6 +11,10 @@
   "author": "Christoph Kappestein",
   "license": "MIT",
   "homepage": "https://sdkgen.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/apioo/sdkgen-javascript.git"
+  },
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
